@@ -49,63 +49,64 @@ Ensure your local system has the following installed:
 ### Cloning the Repository
 
 ```bash
-git clone https://github.com/your-username/Active-Nonlinear-Interfaces.git
-cd Active-Nonlinear-Interfaces
-
+git clone https://github.com/droyktton/ActiveInterface.git
+cd ActiveInterface/src
 ```
 
 ### Compilation
 
-Compile the project using standard `nvcc` flags.
+The physical parameters are fixed at compile time through `make` variables. Each target selects which elastic terms are included:
 
-**For Double Precision (Recommended for long-time saturation limits):**
+* `make EW`: linear elasticity only ($c_2$).
+* `make ANH`: $c_2$ plus anharmonic terms $c_4$ and $c_6$ (the case studied in the paper).
+* `make ALM`: $c_2$, $c_4$ and $c_{12}$ with infinite persistence time.
+* `make STRONGANH`: pure anharmonic $c_{12}$ term.
+* `make KPZ`: $c_2$ plus a KPZ term (not used in the paper).
+
+Parameters are set on the command line, for example:
 
 ```bash
-nvcc -O3 -arch=sm_70 -DDOUBLE ew.cu -lcufft -o interface_sim
-
+make ANH C2=1.0 C4=1.0 TAU=10.0 TEMP=0.1 Dt=0.01
 ```
 
-**For Single Precision with Random123 Engine:**
-
-```bash
-nvcc -O3 -arch=sm_70 -DRANDOM123 ew.cu -lcufft -I /path/to/random123/include -o interface_sim
-
-```
+Available variables: `C2`, `C4`, `C6`, `C12`, `TAU`, `TEMP`, `Dt`, `MONITOR`, `MONITORCONF`. Use `EXTRA_FLAGS=-DDOUBLE` for double precision, and `EXTRA_FLAGS=-DRANDOM123 INCLUDES="-I/path/to/random123/include"` to use the Random123 generator instead of cuRAND. Adjust the `-arch`/`-gencode` flags in the Makefile to your GPU if needed.
 
 ---
 
 ## 🚀 Running the Simulation
 
-The executable parses runtime parameters defining both the lattice properties and physical scaling coefficients:
-
 ```bash
-./interface_sim [L] [dt] [seed] [c2] [c2n] [tau] [temp]
-
+./activeinterface L Nrun seed
 ```
+
+* `L`: interface length (number of sites).
+* `Nrun`: number of time steps; the first 75% are used for equilibration.
+* `seed`: random seed.
 
 ### Example Command
 
-To simulate a system of size $L = 4096$ with a time step $dt = 0.001$, a persistence time $\tau = 10.0$, and non-Hookean constraints:
-
 ```bash
-./interface_sim 4096 0.001 42 1.0 0.1 10.0 0.1
-
+./activeinterface 4096 1000000 42
 ```
 
-### Output Artifacts
+### Output Files
 
-The program outputs standard real-space and spectral files for downstream post-processing and scaling analysis:
+The program writes the following files in the working directory:
 
-* `config.dat`: Final real-space height configurations $h(x)$.
-* `sofq.dat`: Time-averaged steady-state Structure Factor grid $S(q)$.
-* `roughness.dat`: Temporal evolution of global interface width $W(L,t) = \langle \overline{(h-\bar{h})^2} \rangle^{1/2}$ to measure dynamic and roughness exponents.
+* `conf.dat`, `lastconf.dat`: real-space height configurations $h(x)$.
+* `sofq.dat`: time-averaged steady-state structure factor $S(q)$.
+* `inst_sofq.dat`, `inst_sofq_monitor.dat`: instantaneous structure factors.
+* `cm.dat`, `cmlog.dat`: time, velocity, center of mass and its second moment, maximum and minimum height (linear and logarithmic time sampling).
+* `pdfu.dat`, `pdfdudx.dat`: distributions of heights and local slopes.
+* `zerosdudx.dat`, `nzerosdudx.dat`: zeros of the local slope.
+* `logfile.dat`: run parameters.
 
 ---
 
 ## 📊 Expected Scaling Regimes
 
 This software is calibrated to capture three distinct self-affine regimes across spatial scales, depending on the coupling parameter 
-$\Gamma_{2n} = \frac{c_{2n} T}{c_2^{(3n-1)/2} \sqrt{\tau}}$:
+$\Gamma_{2n} = \frac{c_{2n} T^{n-1}}{c_2^{(3n-1)/2} \tau^{(n-1)/2}}$:
 
 1. **Larkin Regimes**.
 2. **Anharmonic Larkin Regime**.
@@ -125,11 +126,10 @@ If this codebase assists your research or analytical data processing, please cit
 
 ```bibtex
 @article{Camara2026Roughening,
-  title={Roughening of active nonlinear interfaces with broken tilt symmetry},
+  title={Roughening of nonlinear interfaces with broken tilt symmetry under persistent noise},
   author={C{\'a}mara, A. M. and Kolton, A. B. and Igua{\'\i}n, J. L.},
-  journal={Physical Review B / E},
+  journal={Physical Review E},
   year={2026},
-  publisher={APS}
+  doi={10.1103/4qq6-fty8}
 }
-
 ```
